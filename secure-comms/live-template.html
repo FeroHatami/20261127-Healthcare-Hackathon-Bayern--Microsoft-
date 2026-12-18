@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart RoboWard | Live simulation</title>
+<style>
+/*__THEME__*/
+/*__PAGE_CSS__*/
+</style></head><body class="lv-full"><main class="lv-app">
+<aside class="ops-card lv-rail" aria-labelledby="lv-rail-h">
+  <div class="lv-brand"><a href="index.html" title="All pages"><i class="brand-mark" aria-hidden="true"></i>Smart RoboWard</a><span>Live simulation</span></div>
+  <div class="card-heading"><h2 id="lv-rail-h">Nine approaches</h2><span class="device-ref">attacks blocked</span></div>
+  <ol id="lv-rail"></ol>
+  <div class="lv-pharm">
+    <dl class="lv-counts">
+      <div><dt>Robots</dt><dd>10</dd></div>
+      <div><dt>Pharmacy orders</dt><dd id="lv-orders">0</dd></div>
+      <div><dt>Deliveries done</dt><dd id="lv-done">0</dd></div>
+    </dl>
+    <p class="lv-legend"><span><i class="k rx"></i>RX medication</span><span><i class="k lab"></i>LAB specimens</span><span><i class="k sup"></i>SUP supplies</span><span><i class="k bad"></i>controlled by the attacker</span></p>
+    <div class="lv-controls"><button type="button" id="lv-order">Pharmacist: send an order</button><button type="button" id="lv-tour">Run all nine</button></div>
+  </div>
+</aside>
+
+<section class="ops-card lv-stage" aria-label="Hospital simulation">
+  <div class="lv-now">
+    <span class="lv-letter" id="lv-letter">A</span>
+    <div><h1 id="lv-name">Open network</h1><p id="lv-like"></p></div>
+  </div>
+  <div class="lv-3d" id="lv-stage3d">
+    <canvas id="lv-canvas" aria-label="3D clinic with ten delivery robots, a shared lift, the pharmacist and the attacker. Drag to rotate, scroll to zoom."></canvas>
+    <div id="lv-pins" aria-hidden="true"></div>
+    <p id="lv-msg3d" class="lv-msg3d" hidden>This browser could not show the 3D clinic. The attacks and scores still run.</p>
+    <ul class="lv-chips" id="lv-chips" aria-label="Defences in this approach"></ul>
+    <p class="lv-last" id="lv-last" role="status">The attacker is idle. Switch it on to start.</p>
+  </div>
+  <svg id="lv-strip" viewBox="0 0 720 112" role="img" aria-label="Message path from pharmacist to lift, with the attacker"></svg>
+</section>
+
+<aside class="ops-card lv-side" aria-labelledby="lv-side-h">
+  <div class="card-heading"><h2 id="lv-side-h">Attacker</h2>
+    <label class="lv-switch"><input type="checkbox" role="switch" id="lv-attack"><span class="lv-track" aria-hidden="true"></span><span id="lv-state">idle</span></label></div>
+  <div class="lv-score">
+    <p class="lv-big"><b id="lv-blocked">–</b><span>/ <span id="lv-of">23</span> attacks blocked</span></p>
+    <div class="lv-meter" aria-hidden="true"><i id="lv-meter"></i></div>
+    <dl class="lv-kv">
+      <div><dt>Got through</dt><dd id="lv-through">–</dd></div>
+      <div><dt>Normal work still works</dt><dd id="lv-legit">–</dd></div>
+      <div><dt>Known limits still open</dt><dd id="lv-limits">–</dd></div>
+    </dl>
+  </div>
+  <h3>What the attacker gained</h3>
+  <dl class="lv-kv lv-gain">
+    <div><dt>Robots rerouted</dt><dd id="lv-g-theft">0</dd></div>
+    <div><dt>Attacks that reached the lift</dt><dd id="lv-g-lift">0</dd></div>
+    <div class="wide"><dt>Readable on the network</dt><dd id="lv-g-data">–</dd></div>
+    <div><dt>Audit log</dt><dd id="lv-g-log">Intact</dd></div>
+  </dl>
+  <h3>Live attacks</h3>
+  <ul class="lv-feed" id="lv-feed"></ul>
+  <p class="lv-foot"><b>Simulated devices, real cryptography.</b> Robot movement is an illustration. Each attack result is computed in this browser, when it is shown, by the protocol and attack code of the measured comparison. We wrote the attacks ourselves.</p>
+</aside>
+</main>
+<!--__DATA__-->
+<!--__SCRIPTS__-->
+</body></html>
