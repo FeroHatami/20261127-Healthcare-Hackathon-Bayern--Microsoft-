@@ -1,5 +1,7 @@
 # Third-party notices and reuse disclosure
 
+The project's own code and documents are under the MIT licence, see [LICENSE](LICENSE). The third-party material below keeps its own licence.
+
 This repository reuses the following third-party material. Licence texts are kept next to the files.
 
 | Material | Where | Licence | Notes |
@@ -11,7 +13,7 @@ This repository reuses the following third-party material. Licence texts are kep
 
 ## AI-generated content
 
-The console, fleet controller, scenario fixtures, replay runner and replay pages (`clinic3d/`, `output/`) were generated with an AI coding assistant before this repository was created. The git history shows the author "Codex". The team has not independently verified the results this code produces. See the "Provenance and disclosure" section of `README.md`.
+The console, fleet controller, scenario fixtures, replay runner and replay pages (`clinic3d/`, `output/`) were generated with an AI coding assistant before this repository was created. The git history shows the author "Codex". The team has not independently verified the results this code produces. See the "Provenance and disclosure" section of [docs/DETAILS.md](docs/DETAILS.md).
 
 ## Not redistributed
 

@@ -175,4 +175,4 @@ The site is plain static files. The GitHub Pages workflow in [`.github/workflows
 
 ## Licence
 
-No licence chosen yet, so all rights are reserved. Three.js (MIT) and the Open-RMF clinic map (Apache-2.0) keep their own licences. See [NOTICE.md](NOTICE.md).
+[MIT](LICENSE): free to use, change and share, as long as the licence notice stays with it. Three.js (MIT) and the Open-RMF clinic map (Apache-2.0) keep their own licences. See [NOTICE.md](NOTICE.md).
