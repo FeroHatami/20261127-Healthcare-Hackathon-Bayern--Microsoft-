@@ -14,3 +14,14 @@ venv/
 node_modules/
 .pytest_cache/
 .hackathon-backups/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+*.log
+
+# Build output and local deployment links
+_site/
+dist/
+.vercel/
+.netlify/
