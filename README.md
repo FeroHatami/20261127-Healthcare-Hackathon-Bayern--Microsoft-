@@ -1,175 +1,167 @@
-<!-- summary:start -->
-# Smart RoboWard · Challenge 9: Secure integration of robotics in clinical environments
+# Smart RoboWard
 
-**Challenge owner:** IFOHRA and OTH Amberg-Weiden · **Event:** Healthcare Hackathon Bayern München, 26 to 28 November 2026
+**Hospital delivery robots call lifts over the network, and Smart RoboWard makes sure that only the right robot, carrying a hospital-signed order, can call the right lift to the right floor.**
 
-## Project summary
+## At a glance
 
-Hospital delivery robots call lifts over the network, often through fleet software in the cloud. That link is a new door into the hospital. Smart RoboWard secures it.
-
-We did not pick one defence and argue for it. We built seven ways for a robot to ask a lift for a floor, attacked each with the same 29 attacks, and let the result choose. Then we built two stronger designs on the winner. The one we adopted is a **zero-trust relay**: nothing in the middle is trusted, and nothing moves without a signed order.
-
-- The robot only accepts a mission signed by the hospital.
-- Every lift call needs a grant for this robot, this lift, this floor and ten minutes, countersigned by the clinical order system.
-- Robot and lift adapter talk in a sealed session that the fleet manager carries and cannot read.
-- The lift adapter also checks patient priority, fresh lift status and a sensor at the lift, and writes every decision to a signed log.
-- A flooding or compromised robot is isolated alone. The rest of the hospital keeps working.
-
-| | Pipeline | Where it comes from | Attacks blocked | Known limits closed |
-| --- | --- | --- | --- | --- |
-| A | Open network | Baseline | 1 of 23 | 0 of 6 |
-| B | Network admission only | Common hospital practice, admission step modelled | 3 of 23 | 0 of 6 |
-| C | Signed single-use tickets | Request gate, method M1, real code | 8 of 23 | 0 of 6 |
-| D | Per-device signed messages | Standard practice | 13 of 23 | 0 of 6 |
-| E | Encrypted channel, mutual authentication | Standard practice, the idea behind mutual TLS | 12 of 23 | 0 of 6 |
-| F | Trip capability with proof of possession | Our proposal | 15 of 23 | 0 of 6 |
-| G | Layered pipeline | Combination of the above, the request gate's M3 and M4, and our lift admission | 22 of 23 | 0 of 6 |
-| H | Layered pipeline with dual control | G plus a second signature from the clinical order system | 22 of 23 | 1 of 6 |
-| I | Zero-trust relay | H plus a sealed robot-to-lift session through the fleet manager, signed missions and an adapter-side breaker | 23 of 23 | 3 of 6 |
-
-All nine pass the 9 normal-operation cases. Under the rule fixed before the first run, **G** won among the seven candidates A to G. **I** is built on it and is what the platform uses. What still gets through I: traffic analysis; compromised fleet manager stops relaying; flood the lift adapter from the wired path, posing as the relay.
-
-The cryptography is real (Ed25519, X25519, HKDF, AES-256-GCM, HMAC-SHA-256 from the standard library). The devices, trips and keys are fictional. We wrote the attacks ourselves, and a second reviewer who did not write the code attacked it twice. This is our own measurement, not an independent audit. More: [how this answers the challenge](CHALLENGE-FIT.md) · [measured results](secure-comms/RESULTS.md) · [plan and decisions](IMPLEMENTATION-PLAN.md).
-
-## How to run
-
-Needs Node.js 20 or newer and Python 3.9 or newer. No packages are installed. Everything runs offline.
-
-```sh
-node secure-comms/run.cjs            # attack every pipeline, writes secure-comms/results.json
-node secure-comms/network-demo.cjs   # the adopted pipeline over real sockets, with a separate attacker process
-node --test clinic3d/fleet.test.cjs ward-safety/*.test.cjs gate/*.test.cjs secure-comms/*.test.cjs
-```
-
-Then open these files in a current browser:
-
-| Open | To see |
+| | |
 | --- | --- |
-| [site/security-pipelines.html](site/security-pipelines.html) | The attack matrix. Select any cell to run that attack again in the browser and see the frames on the wire |
-| [site/ward-safety.html](site/ward-safety.html) | One delivery at the shared lift: allow, hold or deny, with recovery and porter handoff |
-| [site/hacker-demo.html](site/hacker-demo.html) | A simulated hacker against the request gate in the 3D clinic |
-| [site/gate-results.html](site/gate-results.html) | The request gate benchmark |
+| **Event** | Healthcare Hackathon Bayern München, hosted at Microsoft Deutschland, Munich, 26–28 November 2026 · Challenge #9 *Secure integration of robotics in clinical environments* (IFOHRA and OTH Amberg-Weiden) |
+| **Result** | 🏆 **Highest Level of Innovation** award |
+| **Role** | Built the prototype: the security pipelines, the attack suite, the simulations and the demo pages |
+| **Stack** | Node.js 20+ (standard library only: `crypto`, `node:test`, `net`), Python 3.9+ (map and replay), plain HTML/CSS/JS, Three.js r160 |
+| **Status** | Hackathon prototype, archived. Simulated devices, real cryptography, fictional data |
 
 ## Demo
 
-- Video: [presentation/media/smart-roboward-demo-v2.mp4](presentation/media/smart-roboward-demo-v2.mp4)
-- Slides: [presentation/Smart-RoboWard-security-pipelines.pdf](presentation/Smart-RoboWard-security-pipelines.pdf), and the same deck as one offline file, [presentation/demo.html](presentation/demo.html)
-- Talk track: [presentation/SCRIPT.md](presentation/SCRIPT.md) · German summary: [docs/Zusammenfassung-DE.md](docs/Zusammenfassung-DE.md)
+[![Live simulation: nine security designs under the same attacks](docs/media/demo.gif)](demo/smart-roboward-live-simulation.mp4)
 
----
+A 40-second loop from the real interface. Click it for the full 57-second recording ([demo/smart-roboward-live-simulation.mp4](demo/smart-roboward-live-simulation.mp4)).
 
-# Details
-<!-- summary:end -->
+## The problem
 
-**Start here.** Open the [3D fleet console](output/visualizations/Clinic-World.html) in Edge, Chrome or Firefox. A laptop with WebGL can run the console offline. The prototype uses fictional ward deliveries, a local robot controller and a shared lift.
+Robots in hospitals carry medication and specimens between wards, and they use the same lifts as patients and staff. To do that, the robot asks for a lift over the network, often through fleet software running in the cloud. That link is a new way into the hospital. Someone who can forge a lift call can reroute a robot, block a lift a patient needs, read which patient gets which medication, or flood the system until wards stop working. The challenge asked for simple, practical ways to keep patient data private and robot-supported processes safe.
 
-## Provenance and disclosure
+## The solution
 
-- **AI-assisted code and content.** The 3D console, fleet controller, scenario fixtures, replay runner and replay pages in `clinic3d/` and `output/` were generated with an AI coding assistant (ChatGPT / Codex) before this repository was created. The git history shows the author "Codex". `docs/C09-design-cards.md` and the incident-response PDF came from the same AI-assisted workspace, and the team has **not** verified their sources.
-- **Third-party code and data.** Three.js r160 and OrbitControls (MIT) and the Open-RMF clinic map files (Apache-2.0). Details and license locations: [NOTICE.md](NOTICE.md).
-- **Written by the team.** `HACKATHON.md`, `experiments/`, `gate/` (request gate, benchmark, tests, and the live hack demo, written with Claude), `site/` (including the shared page theme `site/theme.css`, copied from the 3D console's design), `.github/workflows/pages.yml` and this section. `output/visualizations/Smart-RoboWard-replay.html` is now rebuilt by the team from `site/replay-template.html`, with the same A01/U02 timelines as the AI-generated fragment `shared-lift-replay.html`. Reproduce the benchmark with `node gate/run.cjs`, run the tests with `node --test gate/`, and rebuild the pages with `node site/build-site.cjs`, `node gate/build-page.cjs` and `node gate/build-hacker.cjs`.
-- **Not included.** The organizer's brief image (it carries third-party logos and has no redistribution licence). Read the brief and rules on the [event page](https://www.bayern-innovativ.de/events-termine/detail/events-termine/healthcare-hackathon-bayern-hacken-bis-der-arzt-kommt-november2026).
+We didn't pick one defence and argue for it. We built nine ways for a robot to ask a lift for a floor, ran the same 29 attacks against each one, and let the measurements decide. The design we adopted is a **zero-trust relay**: nothing in the middle is trusted, and nothing moves without a signed order.
 
-## Secure communication pipelines
+| Part | Problem it solves | How it is solved | Code | Tests |
+| --- | --- | --- | --- | --- |
+| Secure pipelines A–I | Which way of talking to the lift actually holds up? | Nine protocols, from an open network to the zero-trust relay, all with real Ed25519, X25519, HKDF, AES-256-GCM and HMAC-SHA-256 | [`secure-comms/comms.js`](secure-comms/comms.js) | [`secure-comms/comms.test.cjs`](secure-comms/comms.test.cjs) (14) |
+| Attack suite | A fair comparison needs the same attacks on every design | 29 attacks (23 counted plus 6 known limits) and 9 normal-operation cases, run against every pipeline | [`secure-comms/attacks.js`](secure-comms/attacks.js), [`secure-comms/run.cjs`](secure-comms/run.cjs) | [`secure-comms/attacks.test.cjs`](secure-comms/attacks.test.cjs) (9) |
+| Real-socket demo | Does it hold outside a simulation? | The adopted pipeline runs over TCP sockets, with the attacker as a separate process | [`secure-comms/network-demo.cjs`](secure-comms/network-demo.cjs) | [`secure-comms/network.test.cjs`](secure-comms/network.test.cjs) (2) |
+| Request gate | Forged, replayed or over-sharing orders from the ward | Signed single-use tokens, role check, data-minimising schema and a circuit breaker | [`gate/gate.cjs`](gate/gate.cjs) | [`gate/*.test.cjs`](gate/) (11) |
+| Ward safety controller | A nurse needs a clear answer: may this robot use the lift now? | Allow, wait or refuse, each with one reason and a next step for staff, plus porter handoff | [`ward-safety/controller.js`](ward-safety/controller.js), [`ward-safety/workflows.js`](ward-safety/workflows.js) | [`ward-safety/*.test.cjs`](ward-safety/) (22) |
+| Fleet console | Show robots, lifts and alerts on a real clinic map | 3D console on the Open-RMF clinic map, with a local fleet controller | [`clinic3d/fleet.js`](clinic3d/fleet.js) | [`clinic3d/fleet.test.cjs`](clinic3d/fleet.test.cjs) (6) |
+| Live simulation | Make the comparison visible to a jury in one minute | Ten robots, a live attacker, and a switch between the nine designs, with every attack result computed in the browser by the measured code | [`secure-comms/live.js`](secure-comms/live.js), [`secure-comms/build-live.cjs`](secure-comms/build-live.cjs) | Built output checked in the browser |
 
-The comparison lives in `secure-comms/`. `comms.js` holds the protocol code for all nine pipelines, `attacks.js` the 29 attacks and 9 legitimate cases, `run.cjs` the measurement, `report.cjs` the generated report, and `network-demo.cjs` the demo over real sockets. Pipeline C runs the `gate/gate.cjs` unchanged. Pipelines G, H and I run the ward safety controller's admission check unchanged.
+## Architecture
 
-Two reviews by a second reviewer, who did not write the code, are summarised in [secure-comms/RESULTS.md](secure-comms/RESULTS.md) with what each finding changed. Findings that could not be fixed are in the matrix as known limits.
-
-```sh
-node secure-comms/run.cjs          # measure, writes secure-comms/results.json
-node secure-comms/report.cjs       # writes secure-comms/RESULTS.md
-node secure-comms/build-page.cjs   # writes site/security-pipelines.html
-node presentation/build-deck.cjs   # writes presentation/demo.html with the measured numbers
+```mermaid
+flowchart LR
+    P[Pharmacist / clinical order system] -- "signed mission + countersigned trip grant" --> D[Dispatcher]
+    D --> F[Fleet manager<br/>cloud, untrusted]
+    F <-. "sealed session: carries it, cannot read it" .-> R[Robot]
+    F <-. "sealed session" .-> A[Lift adapter]
+    A -- "checks grant, patient priority,<br/>fresh lift status, lift sensor" --> L[Lift]
+    A --> Log[(Signed audit log)]
+    X[Attacker] -. "forge / replay / reroute / flood" .-> F
 ```
 
-## Ward safety control room
+**The key design decision: trust nothing in the middle.** The robot only accepts a mission signed by the hospital. Every lift call needs a grant for *this robot, this lift, this floor, for ten minutes*, countersigned by the clinical order system. Robot and lift adapter talk in a sealed X25519/AES-256-GCM session that the fleet manager relays but cannot read or alter. The lift adapter makes the final decision locally and writes it to a signed log. A robot that floods or is compromised gets isolated on its own, and the rest of the hospital keeps running.
 
-Open [ward-safety/index.html](ward-safety/index.html) in any modern browser. It runs offline from that one file and asks one question: may this robot use the lift?
+## Screenshots
 
-1. **Pick a situation.** Five buttons: a normal delivery, a changed map, a wrong floor, a patient who needs the lift, a dropped connection.
-2. **Read the decision.** One word (Allowed, Wait or Refused), one sentence why, and what staff can do next. **Play** shows the rest of the trip.
-3. **See why.** Six checks with a tick or a cross.
+![Live simulation](docs/media/screenshots/live-simulation.jpg)
+*Live simulation: an attacker against design F ("boarding pass for one trip"). 15 of 23 attacks are blocked, and one robot gets rerouted to the shared lift.*
 
-| Situation | Decision | Lift calls | What staff can do |
-| --- | --- | --- | --- |
-| Normal delivery | Allowed | 1 | Play to the ward, then the ward scans the parcel |
-| The map changed | Wait | 0 | Confirm the floor names, or give the parcel to a porter |
-| Wrong floor | Refused | 0 | Nothing at the lift. Dispatch issues a new order |
-| A patient needs the lift | Wait | 0 | Wait for the transfer, or give the parcel to a porter |
-| Connection drops | Wait | 0 | Wait for the connection, or give the parcel to a porter |
+![Secure pipelines](docs/media/screenshots/security-pipelines.jpg)
+*The comparison page: nine designs ranked by attacks blocked. Select any row or cell to rerun that attack in the browser and see the frames on the wire.*
 
-Everything else is behind three expanders at the bottom: all the detail (every device on the path, the event log, message security, playback controls), the evidence from 10,000 simulated deliveries with a route heatmap, and three other checks (previewing a rule change, tracking the parcel, sharing the lift between suppliers).
+![Ward safety](docs/media/screenshots/ward-safety.jpg)
+*The ward safety control room asks one question per situation: may this robot use the lift? It answers allowed, wait or refused, with a reason.*
 
-The control room was written by the team with Claude. It reuses the imported fleet engine and clinic map. Every number comes from local simulation with fictional data. Rebuild with `node ward-safety/build.cjs` (needs Python 3 for the map and policy replay). The nurse's order passes the request gate from `gate/` before the robot is dispatched, and **Send a forged order** shows a refusal. Under **All the detail**, each situation's lift call is also sent for real through the chosen pipeline, and the page shows whether the answer over the wire agrees with the simulation. The plan and current status are in [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md).
+![Highest Level of Innovation award](docs/media/award-highest-level-of-innovation.jpg)
+*The Highest Level of Innovation award at Healthcare Hackathon Bayern 2026.*
 
-## Pitch materials
+## Results
 
-| File | Use |
-| --- | --- |
-| [presentation/demo.html](presentation/demo.html) | Eleven slides in one offline file, built from the measured results by `node presentation/build-deck.cjs`. Arrows to move, `f` fullscreen, `p` play or pause, `m` sound, `t` timer |
-| [presentation/SCRIPT.md](presentation/SCRIPT.md) | Talk track, about four minutes |
-| [demo/smart-roboward-live-simulation.mp4](demo/smart-roboward-live-simulation.mp4) | 57-second recording of the live simulation (final demo) |
-| [docs/Zusammenfassung-DE.md](docs/Zusammenfassung-DE.md) | One-page German summary for the jury |
+All numbers below are measured by the code in this repository against attacks we wrote ourselves. This is our own measurement, not an independent audit.
 
-## Try a delivery and a security alert
+| | Design | Attacks blocked | Known limits closed | Normal operation |
+| --- | --- | --- | --- | --- |
+| A | Open network | 1 / 23 | 0 / 6 | 9 / 9 |
+| B | Network admission only | 3 / 23 | 0 / 6 | 9 / 9 |
+| C | Signed single-use tickets | 8 / 23 | 0 / 6 | 9 / 9 |
+| D | Per-device signed messages | 13 / 23 | 0 / 6 | 9 / 9 |
+| E | Encrypted channel, mutual authentication | 12 / 23 | 0 / 6 | 9 / 9 |
+| F | Trip capability with proof of possession | 15 / 23 | 0 / 6 | 9 / 9 |
+| G | Layered pipeline (**rule winner** among A–G) | 22 / 23 | 0 / 6 | 9 / 9 |
+| H | G plus dual control | 22 / 23 | 1 / 6 | 9 / 9 |
+| I | **Zero-trust relay (adopted)** | **23 / 23** | **3 / 6** | 9 / 9 |
 
-1. Select **RX-01**, choose **Ward B**, and click **Dispatch**. Select **Follow robot** for a close-up. Drag to rotate, right-drag to pan, and scroll or pinch to zoom. Use the floor selector or **Full screen** for a different view. With the canvas focused, the arrow keys rotate, +/− zoom and Home resets the view.
-2. Watch the other units. **LAB-02** starts a specimen delivery. **SUP-03** carries supplies. Robots share directed lanes and reserve Lift 1. A paused robot occupies its current space. On arrival, **Confirm ward receipt** closes that delivery.
-3. In **Security monitor**, choose **Unexpected spin** and **Run example**. **View alert** shows the measured rotation and the expected command. Try **Heartbeat loss** or **Wrong lift floor** to see how the evidence changes. A device fault can produce these signals too.
-4. Select **Isolate robot**, then **End example**. After a fresh heartbeat and stable motion, select **Restore access**. Select **Resume mission** if a trip was interrupted. The communication log retains the alert evidence after recovery.
+- The winner rule was fixed before the first run: any design that breaks a normal case is out, then most attacks blocked wins, then fewer supplier requirements, then fewer bytes on the wire. G won. H and I were built on top of G to close what it left open.
+- In the real-socket demo, the attacker process caused **0 lift calls**, and normal service kept running.
+- All **64 automated tests** pass on Node.js 26.7.0.
+- Three things still get through design I: traffic analysis, a compromised fleet manager that stops relaying, and a flood against the lift adapter from the wired network. These are listed in the matrix as known limits.
 
-## Project files
-
-| What you need | Where to find it |
-| --- | --- |
-| Original challenge and design work | [IFOHRA Challenge 9 rules (event page)](https://www.bayern-innovativ.de/events-termine/detail/events-termine/healthcare-hackathon-bayern-hacken-bis-der-arzt-kommt-november2026) · [121 design cards](docs/C09-design-cards.md) (sources unverified) |
-| Hospital incident and response research | [Hospital AGV incident response](output/pdf/hospital-agv-incident-response.pdf) |
-| Shared-lift and parcel-custody walkthrough | [Open the replay](output/visualizations/Smart-RoboWard-replay.html) · [Editable replay fragment](output/visualizations/shared-lift-replay.html) |
-| Model for another 3D tool and preview for a presentation | [Clinic World GLB](output/visualizations/Clinic-World.glb) · [Fleet screenshot](output/visualizations/Clinic-World-3D.png) |
-| Fictional test inputs and saved results | [20 scenarios](output/simulation/smart-roboward-scenarios.json) · [Results](output/simulation/simulation-results.json) · [Python replay runner](output/simulation/replay.py) |
-| Robot control and monitoring rules | [Fleet controller](clinic3d/fleet.js) · [Fleet tests](clinic3d/fleet.test.cjs) · [Metric lane graph](clinic3d/network.json) |
-| Editable 3D console | [Page template](clinic3d/clinic-template.html) · [Control panel](clinic3d/fleet-panel.html) · [Styles](clinic3d/fleet.css) · [Controls](clinic3d/fleet-ui.js) · [Robot models](clinic3d/fleet-scene.js) · [Renderer](clinic3d/viewer.js) |
-| Map sources and third-party licenses | [Clinic map](output/simulation/open-rmf/clinic.building.yaml) · [Floor drawing](output/simulation/open-rmf/clinic.png) · [Open-RMF license](output/simulation/open-rmf/LICENSE) · [Three.js license](clinic3d/vendor/THREE-LICENSE.txt) |
-
-The **Case replay** tab in the 3D console draws two routes on the floor plans. A01 follows the pharmacy parcel to Ward B. In U02 an urgent transfer gets lift priority and a porter takes custody until the ward scan. The standalone shared-lift replay lets you inspect each handover as a timeline. Only the **Open-RMF demo** tab uses the internet to load the upstream recordings.
-
-## Team context and measures
-
-The four team roles are product manager, robot developer, data scientist and a manager experienced with Claude. The project budget is €0. Robot speeds, devices, scanner events and deliveries are simulated. The scenarios use fictional ward data. [Event rules and schedule](https://www.bayern-innovativ.de/events-termine/detail/events-termine/healthcare-hackathon-bayern-hacken-bis-der-arzt-kommt-november2026)
-
-The primary metric is **unauthorized requests stopped (%)**. Count each test case once.
-
-> **Status of these numbers: imported fixture replay, unverified.** The saved Python run reports **10 of 10** unauthorized cases stopped and **10 of 10** legitimate deliveries completed. Those counts come from replaying 20 scripted fixture cases and comparing them with expected outcomes that were written together with the fixtures. They show that the fixtures and the replay logic agree. They are **not** an independent security measurement, and the replay's checks are not a real authentication gate. The team has since measured its own five-method request gate with its own script on rows it wrote itself: [results](experiments/runs/latest/results.json), summarised in [HACKATHON.md](HACKATHON.md). That is a separate measurement from this fixture replay. The three interactive sensor examples in the 3D console demonstrate how the operator sees and responds to an anomaly. All data is fictional and simulated.
-
-## Rebuild and run the tests
-
-Run these commands from the repository root. Python 3.9+ builds the 3D console and runs the replay. Node.js 20+ runs the fleet tests. Both use their standard libraries.
+Reproduce the results:
 
 ```sh
-python clinic3d/build_model.py
+node secure-comms/run.cjs            # writes secure-comms/results.json
+node secure-comms/report.cjs         # writes secure-comms/RESULTS.md (full matrix per attack)
+node secure-comms/network-demo.cjs   # real sockets, separate attacker process
+```
+
+Timing figures in [secure-comms/RESULTS.md](secure-comms/RESULTS.md) were measured once on one laptop, so treat them as an order of magnitude only.
+
+## Run it
+
+Requirements: **Node.js 20 or newer** (tested with 26.7.0) and **Python 3.9 or newer**. You don't install any packages, and everything runs offline.
+
+```sh
+git clone https://github.com/FeroHatami/20261127-Healthcare-Hackathon-Bayern--Microsoft-.git
+cd 20261127-Healthcare-Hackathon-Bayern--Microsoft-
 node --test clinic3d/fleet.test.cjs ward-safety/*.test.cjs gate/*.test.cjs secure-comms/*.test.cjs
-python output/simulation/replay.py --case A01
-python output/simulation/replay.py --case U02
+node secure-comms/run.cjs
 ```
 
-The [builder](clinic3d/build_model.py) reads the supplied clinic map, floor drawing, scenario fixture and source template. It regenerates the self-contained viewer, the GLB and `clinic3d/network.json`. The GLB uses meters, mapped floor elevations of 0 m and 10 m, Open-RMF wall defaults and simplified furnishings at mapped positions. The viewer adds the three robot models and exchanges commands, acknowledgements and observations with a local Web Worker. Three.js r160 and OrbitControls are bundled in `clinic3d/vendor/`. [Open-RMF wall generator](https://github.com/open-rmf/rmf_traffic_editor/blob/main/rmf_building_map_tools/building_map/wall.py)
+Then open these pages directly in a current browser. No server is needed.
 
-Each replay command runs all 20 cases and displays one timeline. Use `python output/simulation/replay.py --results my-run.json` to write a fresh report. It records the input hash, observed decisions, custody changes, outgoing messages and differences from the expected outcomes.
+| Page | What it shows |
+| --- | --- |
+| [`site/index.html`](site/index.html) | Overview and navigation |
+| [`site/live-simulation.html`](site/live-simulation.html) | The live simulation from the demo |
+| [`site/security-pipelines.html`](site/security-pipelines.html) | The attack matrix, rerunnable cell by cell |
+| [`ward-safety/index.html`](ward-safety/index.html) | Ward safety control room |
+| [`output/visualizations/Clinic-World.html`](output/visualizations/Clinic-World.html) | 3D fleet console (needs WebGL) |
+| [`presentation/pitch/index.html`](presentation/pitch/index.html) | The final 7-slide pitch |
 
-## How the data drives the replay
+Rebuild every generated page:
 
-- Each case in `smart-roboward-scenarios.json` resets the controller to `initial_state`. It processes `events` in the order listed at their times in seconds. The software checks the device, dispatch, mock permit, ward, payload and lift state before deciding whether to allow, hold or deny a trip.
-- Inputs for scanners, sensors, arrivals and physical priority buttons are fictional. The mock lift acknowledges a priority call immediately. Its added response time compares that acknowledgement to a second run with robot lift requests suppressed. Physical door and patient travel times require a separate movement model.
-- Expected answers stay in the fixture. The runner computes observed outputs first and checks `expected` afterward. To try your own run, copy the fixture, change an input or remove a ward scan, then use `python output/simulation/replay.py --data my-scenarios.json --case A01`. A discrepancy will be reported if you retain the original expected result.
-- Count each case once. An unauthorized case passes the protection metric when all its robot requests are denied, the lift grants none, and the fictional private marker reaches none of the monitored outputs. A legitimate delivery completes when the robot receives one grant and the ward confirms one distinct receipt. The porter's delivery in U02 is recorded separately.
+```sh
+node secure-comms/build-page.cjs && node secure-comms/build-live.cjs
+node gate/run.cjs && node gate/build-page.cjs && node gate/build-hacker.cjs
+node site/build-site.cjs && node ward-safety/build.cjs && node presentation/build-deck.cjs
+```
 
-## Run the native Open-RMF demo
+**Environment variables:** none. The project needs no keys, accounts or cloud services. [`.env.example`](.env.example) exists only to make that explicit.
 
-The [Open-RMF data folder](output/simulation/open-rmf/) contains the original two-floor clinic map, floor drawing and Apache-2.0 license. The JSON maps the fictional pharmacy and wards to real demo waypoints connected to `lift_1` on navigation graph 0. [Open-RMF Clinic World](https://github.com/open-rmf/rmf_demos#clinic-world)
+## Deploy
 
-1. In a sourced ROS 2 environment with the Open-RMF demos installed, run `ros2 launch rmf_demos_gz clinic.launch.xml`. In a second sourced terminal, try `ros2 run rmf_demos_tasks dispatch_patrol -p L1_left_treatment_1 L2_right_nurse_center -n 1 --use_sim_time`. This starts a native patrol. The planner chooses its lift.
-2. For the C09 scenario, route the robot through the designated shared lift, connect its access request to the hospital controller, and feed back the simulated lift state, parcel arrival and ward scan. Keep the patient-priority input under facilities control. Re-run A01 and U02 using the movement simulator's events and capture its timing.
-3. Use `published_reference` for the R0033-A1's dimensions, mass and payload and for routine delivery-time and workload comparisons. The published pharmacy-to-ward mean is 21 minutes (SD 4.2). The six monthly trip totals cover a fleet of ten robots. Set travel speed and lift-door timing from observations or document your demo assumptions. The current replay uses the fixture's timestamps. [Li et al., Scientific Reports, Tables 2–3](https://doi.org/10.1038/s41598-026-49800-9)
+The site is static. [`.github/workflows/pages.yml`](.github/workflows/pages.yml) copies the pages into `_site/` and publishes them to GitHub Pages. In this archive it only runs when started by hand: enable Pages with the source "GitHub Actions", then go to **Actions → Deploy site to GitHub Pages → Run workflow**. Any other static host works too if you serve the repository root.
 
-SAITE separately documents the live fleet twin at Qilu Hospital in Qingdao. The open clinic map and fictional events in this pack were sourced independently of that hospital. [SAITE deployment report](https://www.saiterobot.com/dongtai/382.html)
+## Repository map
+
+| Path | Contents |
+| --- | --- |
+| `secure-comms/` | The nine pipelines, the attack suite, measurement, report, real-socket demo, live simulation |
+| `gate/` | Request gate, benchmark and the "live hack" demo |
+| `ward-safety/` | Ward safety controller, workflows, 10,000-mission study and the control-room page |
+| `clinic3d/` | 3D fleet console sources, fleet controller, vendored Three.js |
+| `site/` | The static website (built pages and templates) |
+| `output/` | Built 3D console, simulation fixtures and replay runner, Open-RMF map, research PDF |
+| `experiments/` | The first request-gate experiments (five methods, test matrix, runs) |
+| `presentation/` | Final pitch (`pitch/`), the results deck (`demo.html`, PDF), talk track, older demo video |
+| `demo/` | The final demo recording |
+| `docs/` | [Technical details](docs/DETAILS.md), [research notebook](docs/notebook/README.md), [challenge description](docs/challenge/README.md), design cards, German summary, planning board (`slides/*.jam`, FigJam), first prototype notes, media |
+| `CHALLENGE-FIT.md`, `IMPLEMENTATION-PLAN.md`, `HACKATHON.md`, `SESSION-HANDOFF.md` | How the work answers the challenge, plan and decisions, hackathon control board, last handoff notes |
+| `NOTICE.md` | Third-party code, licences and AI-assistance disclosure |
+
+## What is real and what is not
+
+- **Real:** the cryptography, the protocols, the attack code, the measurements, the TCP sockets in the network demo, and the tests.
+- **Simulated:** robots, lifts, sensors, the fleet manager and the hospital network. Robot movement in the pages is an illustration. The attack results shown in the pages are computed live by the measured code.
+- **Fictional:** all patients, orders, wards, devices and keys. There is no real patient data anywhere.
+- **Not done:** no physical robot or lift and no independent security audit. The attacks were written by the same people who built the defences, though a second reviewer who didn't write the code attacked it twice. Some early code (3D console and replay fixtures) was AI-generated, as disclosed in [NOTICE.md](NOTICE.md).
+
+## Next steps
+
+- Close the three known limits of design I: pad or batch messages against traffic analysis, add a fallback relay path, and rate-limit the lift adapter on the wired side.
+- Run the lift adapter against a real lift controller interface, or the native Open-RMF clinic simulation (see [docs/DETAILS.md](docs/DETAILS.md)).
+- Get an independent security review of the protocol.
+
+## Licence
+
+No licence has been chosen, so all rights are reserved by default. Third-party components keep their own licences: Three.js (MIT) and the Open-RMF clinic map (Apache-2.0). See [NOTICE.md](NOTICE.md).
