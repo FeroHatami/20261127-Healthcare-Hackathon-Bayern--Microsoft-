@@ -22,4 +22,4 @@ A pharmacy robot arrives at a shared lift. The lift receives a plausible request
 
 The wider ambition is a live inventory of connected equipment across the building. The proposed first demonstration covers one pharmacy-to-ward delivery, one shared lift, two floors, the supporting Wi-Fi and three simulated robots. Facilities, hospital IT, logistics, the receiving ward and the equipment suppliers would each need to validate parts of a real deployment. The current evidence comes from fictional cases and a browser simulation.
 
-IFOHRA Challenge 9 asks for simple, practical ways to protect sensitive information and connected systems and to use data responsibly in robot-supported clinical workflows. The shared lift is the team’s chosen example. [Organizer brief](../challenge/challenge-brief.png) · [Team’s design cards](../C09-design-cards.md)
+IFOHRA Challenge 9 asks for simple, practical ways to protect sensitive information and connected systems and to use data responsibly in robot-supported clinical workflows. The shared lift is the team’s chosen example. [Organizer brief](../challenge/README.md) · [Team’s design cards](../C09-design-cards.md)
